@@ -2,406 +2,377 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Generador de Presupuestos</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Presupuesto Pro - Gestión de Taller</title>
+    
+    <!-- Etiquetas para que en iPhone parezca una App real (PWA) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Presupuestos">
+    <link rel="apple-touch-icon" href="https://i.imgur.com/yv6JUiZ.png">
+
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f3f4f6; /* Light gray background */
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #f8fafc; 
+            -webkit-tap-highlight-color: transparent;
         }
-        /* Custom scrollbar for detail items */
-        .detail-items-container::-webkit-scrollbar {
-            width: 8px;
-        }
-        .detail-items-container::-webkit-scrollbar-track {
-            background: #f1f1f1;
-            border-radius: 10px;
-        }
-        .detail-items-container::-webkit-scrollbar-thumb {
-            background: #888;
-            border-radius: 10px;
-        }
-        .detail-items-container::-webkit-scrollbar-thumb:hover {
-            background: #555;
+        .hidden-section { display: none; }
+        .custom-shadow { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+        
+        /* Ajuste para notch de iPhone cuando se guarda como App */
+        @supports (padding: max(0px)) {
+            header {
+                padding-top: max(1.5rem, env(safe-area-inset-top));
+            }
         }
     </style>
 </head>
 <body class="flex flex-col min-h-screen">
 
-    <div id="messageModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
-        <div class="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full text-center">
-            <p id="messageText" class="text-lg font-semibold mb-4"></p>
-            <button onclick="closeMessageModal()" class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50">Cerrar</button>
+    <!-- Modal de Mensajes -->
+    <div id="messageModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 backdrop-blur-sm p-4">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-sm w-full text-center border border-slate-100">
+            <div id="modalIcon" class="mb-4 text-4xl">⚠️</div>
+            <p id="messageText" class="text-slate-700 font-medium mb-6"></p>
+            <button onclick="closeMessageModal()" class="w-full py-3 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition">Entendido</button>
         </div>
     </div>
 
-    <header class="bg-gradient-to-r from-blue-700 to-teal-500 text-white p-4 shadow-lg">
-        <div class="container mx-auto flex flex-col md:flex-row items-center justify-between">
-            <div class="flex items-center mb-4 md:mb-0">
-                <img src="https://i.imgur.com/yv6JUiZ.png" alt="Logo OLIVE MECÁNICA GENERAL" class="h-16 w-auto mr-4" onerror="this.onerror=null;this.src='https://placehold.co/150x64/E0F2F7/000000?text=Logo+Error';">
+    <header class="bg-slate-900 text-white p-6 shadow-xl">
+        <div class="container mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+                <div class="bg-white p-2 rounded-lg">
+                    <img id="appLogo" src="https://i.imgur.com/yv6JUiZ.png" alt="Logo" class="h-10 w-auto object-contain">
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight">SISTEMA DE PRESUPUESTOS</h1>
+                    <p class="text-slate-400 text-[10px] uppercase tracking-widest font-semibold">Olive Mecánica General</p>
+                </div>
             </div>
-            <div class="text-lg font-medium" id="currentDateHeader"></div>
+            <div class="flex flex-col items-end">
+                <span class="text-blue-400 font-mono text-sm" id="currentDateHeader"></span>
+            </div>
         </div>
     </header>
 
     <main class="flex-grow container mx-auto p-4 md:p-8">
-        <div class="bg-white p-6 md:p-8 rounded-lg shadow-xl border border-gray-200">
-            <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">Generador de Presupuestos</h1>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                <div>
-                    <label for="clientName" class="block text-gray-700 text-sm font-semibold mb-2">Nombre del Cliente:</label>
-                    <input type="text" id="clientName" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ej: Juan Pérez">
-                </div>
-                <div>
-                    <label for="vehicleInfo" class="block text-gray-700 text-sm font-semibold mb-2">Vehículo:</label>
-                    <input type="text" id="vehicleInfo" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus="ring-blue-500" placeholder="Ej: Renault Scenic 1.9">
-                </div>
-                <div>
-                    <label for="budgetDate" class="block text-gray-700 text-sm font-semibold mb-2">Fecha del Presupuesto:</label>
-                    <input type="date" id="budgetDate" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
+        <div class="bg-white rounded-3xl custom-shadow border border-slate-100 overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-100 p-4 flex justify-between items-center">
+                <button onclick="clearForm()" class="bg-white border border-red-200 text-red-600 px-4 py-2 rounded-xl text-xs font-bold hover:bg-red-50 transition active:scale-95">
+                    🗑️ LIMPIAR TODO
+                </button>
+                <div class="text-slate-400 text-[10px] italic font-medium">Auto-guardado activo</div>
             </div>
 
-            <h2 class="text-2xl font-semibold text-gray-800 mb-4">Detalles del Servicio</h2>
-            <div id="detailItemsContainer" class="space-y-4 max-h-96 overflow-y-auto pr-2 detail-items-container mb-6">
-                <div class="flex flex-col md:flex-row gap-4 detail-item">
-                    <input type="text" class="flex-grow px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 detail-description" placeholder="Descripción del detalle">
-                    <div class="flex items-center gap-2 w-full md:w-auto">
-                        <span class="text-gray-600 font-medium">$</span>
-                        <input type="number" class="w-full md:w-32 px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 detail-amount" placeholder="Importe" min="0" oninput="calculateTotals()">
-                        <button onclick="removeDetailItem(this)" class="p-2 bg-red-500 text-white rounded-md hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-opacity-50 text-sm">
-                            Eliminar
-                        </button>
+            <div class="p-6 md:p-10">
+                <!-- Datos del Cliente -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+                    <div>
+                        <label class="block text-slate-500 text-[10px] font-bold uppercase mb-2 ml-1">Cliente</label>
+                        <input type="text" id="clientName" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition text-sm" placeholder="Nombre del cliente">
+                    </div>
+                    <div>
+                        <label class="block text-slate-500 text-[10px] font-bold uppercase mb-2 ml-1">Vehículo</label>
+                        <input type="text" id="vehicleInfo" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition text-sm" placeholder="Marca, modelo y patente">
+                    </div>
+                    <div>
+                        <label class="block text-slate-500 text-[10px] font-bold uppercase mb-2 ml-1">Fecha</label>
+                        <input type="date" id="budgetDate" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition text-sm">
                     </div>
                 </div>
-            </div>
-            <button onclick="addDetailItem()" class="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50 mb-8">
-                Agregar Detalle
-            </button>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-lg font-semibold text-gray-800 mb-8">
-                <div class="flex justify-between items-center bg-gray-50 p-3 rounded-md shadow-sm">
-                    <span>Repuestos:</span>
-                    <span id="totalPartsAmount">$ 0.00</span>
+                <!-- Repuestos -->
+                <div class="mb-8">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2 mb-4">
+                        <span class="w-6 h-6 bg-blue-100 text-blue-600 rounded-md flex items-center justify-center text-[10px]">01</span>
+                        Repuestos y Materiales
+                    </h2>
+                    <div id="detailItemsContainer" class="space-y-3 mb-4"></div>
+                    <button onclick="addDetailItem()" class="flex items-center gap-2 px-4 py-3 text-blue-600 font-bold text-xs hover:bg-blue-50 rounded-xl transition active:scale-95">
+                        <span class="text-lg">+</span> Agregar concepto
+                    </button>
                 </div>
-                <div class="flex justify-between items-center bg-gray-50 p-3 rounded-md shadow-sm">
-                    <label for="laborCost" class="block text-gray-700 text-sm font-semibold">Mano de Obra:</label>
-                    <div class="flex items-center">
-                        <span class="text-gray-600 font-medium mr-1">$</span>
-                        <input type="number" id="laborCost" class="w-32 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-right" placeholder="0.00" min="0" oninput="calculateTotals()">
+
+                <!-- Mano de Obra y Extras -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-10">
+                    <div class="space-y-6">
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <span class="w-6 h-6 bg-teal-100 text-teal-600 rounded-md flex items-center justify-center text-[10px]">02</span>
+                            Mano de Obra y Notas
+                        </h2>
+                        
+                        <div class="bg-slate-50 p-5 rounded-2xl border border-slate-100">
+                            <div class="flex justify-between items-center mb-3">
+                                <label class="text-[10px] font-bold text-slate-700 uppercase">Costo Mano de Obra</label>
+                                <div class="flex items-center bg-white border border-slate-200 rounded-lg px-3 py-1">
+                                    <span class="text-slate-400 mr-2 text-sm">$</span>
+                                    <input type="number" id="laborCost" class="w-20 text-right outline-none font-bold text-sm" value="0" oninput="calculateTotals()">
+                                </div>
+                            </div>
+                            <textarea id="laborDetailsText" rows="2" class="w-full p-3 text-sm bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500" placeholder="Detalla el trabajo realizado..."></textarea>
+                        </div>
+
+                        <div class="bg-amber-50 p-5 rounded-2xl border border-amber-100">
+                            <label class="block text-[10px] font-bold text-amber-800 uppercase mb-3">Aclaraciones y Garantía</label>
+                            <textarea id="clarificationsText" rows="2" class="w-full p-3 text-sm bg-white border border-amber-200 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" placeholder="Ej: Válido por 10 días..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Totales -->
+                    <div class="bg-slate-900 text-white p-8 rounded-3xl flex flex-col justify-between shadow-lg">
+                        <div>
+                            <h2 class="text-base font-bold mb-6 text-blue-400 uppercase tracking-widest">Resumen</h2>
+                            <div class="space-y-4">
+                                <div class="flex justify-between text-sm text-slate-400">
+                                    <span>Total Repuestos:</span>
+                                    <span id="totalPartsAmount" class="font-mono">$ 0.00</span>
+                                </div>
+                                <div class="flex justify-between text-sm text-slate-400">
+                                    <span>Mano de Obra:</span>
+                                    <span id="laborDisplay" class="font-mono">$ 0.00</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-10 pt-6 border-t border-slate-800">
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm font-bold uppercase text-blue-400">TOTAL</span>
+                                <span id="grandTotalAmount" class="text-3xl font-black font-mono">$ 0.00</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <div class="col-span-1 md:col-span-2 flex justify-between items-center bg-blue-100 p-4 rounded-md shadow-md text-xl font-bold text-blue-800">
-                    <span>Total:</span>
-                    <span id="grandTotalAmount">$ 0.00</span>
-                </div>
-            </div>
 
-            <div class="flex flex-col md:flex-row justify-center gap-4 text-center">
-                <button onclick="generatePdfAndOpen()" class="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 shadow-lg transition duration-300 ease-in-out transform hover:scale-105">
-                    Generar y Ver Presupuesto (PDF)
-                </button>
-                <button onclick="generateImage()" class="px-8 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-opacity-50 shadow-lg transition duration-300 ease-in-out transform hover:scale-105">
-                    Descargar como Imagen (PNG)
-                </button>
+                <div class="flex flex-col sm:flex-row gap-4">
+                    <button onclick="generatePdfAndOpen()" class="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-200 transition active:scale-[0.98] flex items-center justify-center gap-2">
+                        📄 VER PDF
+                    </button>
+                    <button onclick="generateImage()" class="flex-1 py-4 bg-slate-100 text-slate-700 rounded-2xl font-bold hover:bg-slate-200 transition active:scale-[0.98]">
+                        🖼️ DESCARGAR IMAGEN
+                    </button>
+                </div>
             </div>
         </div>
     </main>
 
-    <footer class="bg-gradient-to-r from-blue-700 to-teal-500 text-white p-4 mt-8 shadow-inner">
-        <div class="container mx-auto flex flex-col md:flex-row items-center justify-center text-center md:text-left">
-            <div class="flex items-center mb-2 md:mb-0 md:mr-6">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
-                </svg>
-                Los Franceses 235
-            </div>
-            <div class="flex items-center">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.774a11.037 11.037 0 006.103 6.103l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z" />
-                </svg>
-                260 4109676
-            </div>
-        </div>
-    </footer>
-
     <script>
-        // Get current date and format for header
-        const today = new Date();
-        const options = { year: 'numeric', month: 'long', day: 'numeric' };
-        document.getElementById('currentDateHeader').textContent = today.toLocaleDateString('es-ES', options);
+        const inputsToSave = ['clientName', 'vehicleInfo', 'budgetDate', 'laborCost', 'laborDetailsText', 'clarificationsText'];
+        
+        window.onload = () => {
+            const today = new Date();
+            document.getElementById('currentDateHeader').textContent = today.toLocaleDateString('es-ES', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+            
+            inputsToSave.forEach(id => {
+                const val = localStorage.getItem(id);
+                if (val) document.getElementById(id).value = val;
+            });
+            
+            if (!document.getElementById('budgetDate').value) {
+                document.getElementById('budgetDate').valueAsDate = today;
+            }
 
-        // Set default date for budgetDate input
-        document.getElementById('budgetDate').valueAsDate = today;
+            const savedItems = JSON.parse(localStorage.getItem('partsItems') || '[]');
+            if (savedItems.length > 0) {
+                savedItems.forEach(item => addDetailItem(item.desc, item.amt));
+            } else {
+                addDetailItem();
+            }
+            calculateTotals();
+        };
 
-        /**
-         * Displays a message in a modal.
-         * @param {string} message - The message to display.
-         */
+        document.addEventListener('input', (e) => {
+            if (inputsToSave.includes(e.target.id)) {
+                localStorage.setItem(e.target.id, e.target.value);
+            }
+            saveItems();
+        });
+
+        function saveItems() {
+            const items = [];
+            document.querySelectorAll('.detail-item').forEach(el => {
+                items.push({
+                    desc: el.querySelector('.detail-description').value,
+                    amt: el.querySelector('.detail-amount').value
+                });
+            });
+            localStorage.setItem('partsItems', JSON.stringify(items));
+        }
+
+        function clearForm() {
+            if(confirm("¿Borrar todos los datos?")) {
+                localStorage.clear();
+                window.location.reload();
+            }
+        }
+
         function showMessageModal(message) {
             document.getElementById('messageText').textContent = message;
-            document.getElementById('messageModal').classList.remove('hidden');
-            document.getElementById('messageModal').classList.add('flex');
+            document.getElementById('messageModal').classList.replace('hidden', 'flex');
         }
 
-        /**
-         * Closes the message modal.
-         */
         function closeMessageModal() {
-            document.getElementById('messageModal').classList.add('hidden');
-            document.getElementById('messageModal').classList.remove('flex');
+            document.getElementById('messageModal').classList.replace('flex', 'hidden');
         }
 
-        /**
-         * Adds a new detail item (description and amount input fields) to the form.
-         */
-        function addDetailItem() {
+        function addDetailItem(desc = '', amt = '') {
             const container = document.getElementById('detailItemsContainer');
-            const newItem = document.createElement('div');
-            newItem.className = 'flex flex-col md:flex-row gap-4 detail-item';
-            newItem.innerHTML = `
-                <input type="text" class="flex-grow px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 detail-description" placeholder="Descripción del detalle">
-                <div class="flex items-center gap-2 w-full md:w-auto">
-                    <span class="text-gray-600 font-medium">$</span>
-                    <input type="number" class="w-full md:w-32 px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 detail-amount" placeholder="Importe" min="0" oninput="calculateTotals()">
-                    <button onclick="removeDetailItem(this)" class="p-2 bg-red-500 text-white rounded-md hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-opacity-50 text-sm">
-                        Eliminar
+            const div = document.createElement('div');
+            div.className = 'flex flex-col md:flex-row gap-3 detail-item animate-in fade-in duration-300';
+            div.innerHTML = `
+                <div class="flex-grow relative">
+                    <input type="text" class="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 detail-description text-sm" placeholder="Concepto" value="${desc}">
+                    <span class="absolute left-4 top-3.5 text-slate-300 text-xs">📦</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="relative">
+                        <input type="number" class="w-full md:w-32 pl-8 pr-4 py-3 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 detail-amount text-sm" placeholder="0.00" value="${amt}" oninput="calculateTotals(); saveItems();">
+                        <span class="absolute left-3 top-3.5 text-slate-400 font-bold text-xs">$</span>
+                    </div>
+                    <button onclick="removeDetailItem(this)" class="p-3 text-slate-400 hover:text-red-500 transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" /></svg>
                     </button>
                 </div>
             `;
-            container.appendChild(newItem);
-            calculateTotals(); // Recalculate totals after adding a new item
+            container.appendChild(div);
         }
 
-        /**
-         * Removes a detail item from the form.
-         * @param {HTMLElement} button - The remove button that was clicked.
-         */
-        function removeDetailItem(button) {
-            const itemToRemove = button.closest('.detail-item');
-            if (itemToRemove) {
-                itemToRemove.remove();
-                calculateTotals(); // Recalculate totals after removing an item
-            }
+        function removeDetailItem(btn) {
+            btn.closest('.detail-item').remove();
+            calculateTotals();
+            saveItems();
         }
 
-        /**
-         * Calculates and updates the total parts amount, labor cost, and grand total.
-         */
         function calculateTotals() {
-            let totalParts = 0;
+            let subtotalParts = 0;
             document.querySelectorAll('.detail-amount').forEach(input => {
-                totalParts += parseFloat(input.value) || 0;
+                subtotalParts += parseFloat(input.value) || 0;
             });
+            const labor = parseFloat(document.getElementById('laborCost').value) || 0;
+            const total = subtotalParts + labor;
 
-            const laborCost = parseFloat(document.getElementById('laborCost').value) || 0;
-            const grandTotal = totalParts + laborCost;
-
-            document.getElementById('totalPartsAmount').textContent = `$ ${totalParts.toFixed(2)}`;
-            document.getElementById('grandTotalAmount').textContent = `$ ${grandTotal.toFixed(2)}`;
+            document.getElementById('totalPartsAmount').textContent = `$ ${subtotalParts.toFixed(2)}`;
+            document.getElementById('laborDisplay').textContent = `$ ${labor.toFixed(2)}`;
+            document.getElementById('grandTotalAmount').textContent = `$ ${total.toFixed(2)}`;
         }
 
-        // Initial calculation when the page loads
-        document.addEventListener('DOMContentLoaded', calculateTotals);
-
-        /**
-         * Prepares the content for export (PDF or Image) by creating a temporary div
-         * that mimics the budget's visual style and hides UI elements not needed in the export.
-         * @returns {HTMLElement} The temporary div containing the budget content for export.
-         */
         function prepareContentForExport() {
-            const clientName = document.getElementById('clientName').value.trim();
-            const vehicleInfo = document.getElementById('vehicleInfo').value.trim();
-            const budgetDate = document.getElementById('budgetDate').value;
-            const options = { year: 'numeric', month: 'long', day: 'numeric' };
+            const data = {
+                logo: document.getElementById('appLogo').src,
+                cliente: document.getElementById('clientName').value || 'CONSUMIDOR FINAL',
+                vehiculo: document.getElementById('vehicleInfo').value || '---',
+                fecha: new Date(document.getElementById('budgetDate').value).toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' }),
+                labor: parseFloat(document.getElementById('laborCost').value) || 0,
+                laborDetail: document.getElementById('laborDetailsText').value.trim(),
+                notas: document.getElementById('clarificationsText').value.trim(),
+                subtotalParts: parseFloat(document.getElementById('totalPartsAmount').textContent.replace('$ ', '')),
+                total: document.getElementById('grandTotalAmount').textContent
+            };
 
-            // Temporarily hide elements not needed in the export
-            document.querySelector('button[onclick="addDetailItem()"]').classList.add('hidden');
-            document.querySelectorAll('.detail-item button').forEach(btn => btn.classList.add('hidden'));
-            document.getElementById('laborCost').classList.add('hidden');
+            const exportDiv = document.createElement('div');
+            exportDiv.style.width = '800px';
+            exportDiv.style.padding = '50px';
+            exportDiv.style.backgroundColor = '#ffffff';
+            exportDiv.className = 'font-sans text-slate-800';
 
-            // Create a temporary div to render the content for the export, mimicking the image layout
-            const exportContent = document.createElement('div');
-            exportContent.className = 'p-6 md:p-8 bg-white rounded-lg shadow-xl border border-gray-200'; // Match main content styling
-            exportContent.style.width = '794px'; // A4 width in pixels at 96 DPI
-            exportContent.style.fontFamily = 'Inter, sans-serif';
-            exportContent.style.fontSize = '12px';
-            exportContent.style.color = '#333';
-
-            // Header for export
-            exportContent.innerHTML += `
-                <div class="flex justify-between items-center mb-8">
-                    <div class="flex items-center">
-                        <img src="https://i.imgur.com/yv6JUiZ.png" alt="Logo OLIVE MECÁNICA GENERAL" class="h-16 w-auto mr-2" onerror="this.onerror=null;this.src='https://placehold.co/150x64/E0F2F7/000000?text=Logo+Error';">
+            exportDiv.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; border-bottom: 4px solid #1e293b; padding-bottom: 20px;">
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <img src="${data.logo}" style="height: 50px;">
+                        <div>
+                            <h1 style="margin: 0; font-size: 20px; color: #1e293b; font-weight: 800;">PRESUPUESTO</h1>
+                            <p style="margin: 0; color: #64748b; font-size: 10px; letter-spacing: 1px;">OLIVE MECÁNICA GENERAL</p>
+                        </div>
                     </div>
-                    <div class="text-md font-medium text-gray-600">${new Date(budgetDate).toLocaleDateString('es-ES', options)}</div>
+                    <div style="text-align: right;">
+                        <p style="margin: 0; font-size: 13px; color: #64748b;">${data.fecha}</p>
+                    </div>
                 </div>
-                <div class="mb-6">
-                    <p class="text-lg font-semibold text-gray-700">Cliente: <span class="font-normal">${clientName}</span></p>
-                    <p class="text-lg font-semibold text-gray-700">Vehículo: <span class="font-normal">${vehicleInfo}</span></p>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 40px; background: #f8fafc; padding: 20px; border-radius: 12px;">
+                    <div>
+                        <label style="display: block; font-size: 9px; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin-bottom: 5px;">Cliente</label>
+                        <p style="margin: 0; font-size: 15px; font-weight: 600;">${data.cliente}</p>
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 9px; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin-bottom: 5px;">Vehículo</label>
+                        <p style="margin: 0; font-size: 15px; font-weight: 600;">${data.vehiculo}</p>
+                    </div>
                 </div>
-                <h2 class="text-xl font-bold text-gray-800 mb-4 text-center">PRESUPUESTO</h2>
-            `;
-
-            // Details table for export
-            let detailsTableHtml = `
-                <table class="w-full border-collapse mb-8">
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
                     <thead>
-                        <tr class="bg-gray-100">
-                            <th class="border border-gray-300 p-2 text-left font-semibold">Detalle</th>
-                            <th class="border border-gray-300 p-2 text-right font-semibold">Importe</th>
+                        <tr style="text-align: left; border-bottom: 2px solid #e2e8f0;">
+                            <th style="padding: 12px 0; color: #64748b; font-size: 10px; text-transform: uppercase;">Detalle de Repuestos</th>
+                            <th style="padding: 12px 0; text-align: right; color: #64748b; font-size: 10px; text-transform: uppercase;">Importe</th>
                         </tr>
                     </thead>
                     <tbody>
-            `;
-            document.querySelectorAll('.detail-item').forEach(item => {
-                const description = item.querySelector('.detail-description').value;
-                const amount = parseFloat(item.querySelector('.detail-amount').value) || 0;
-                if (description && amount > 0) {
-                    detailsTableHtml += `
-                        <tr>
-                            <td class="border border-gray-300 p-2">${description}</td>
-                            <td class="border border-gray-300 p-2 text-right">$ ${amount.toFixed(2)}</td>
-                        </tr>
-                    `;
-                }
-            });
-            detailsTableHtml += `
+                        ${Array.from(document.querySelectorAll('.detail-item')).map(item => {
+                            const d = item.querySelector('.detail-description').value;
+                            const a = parseFloat(item.querySelector('.detail-amount').value) || 0;
+                            return (d || a > 0) ? `
+                                <tr style="border-bottom: 1px solid #f1f5f9;">
+                                    <td style="padding: 12px 0; font-size: 13px;">${d || 'Concepto'}</td>
+                                    <td style="padding: 12px 0; text-align: right; font-weight: 600;">$ ${a.toFixed(2)}</td>
+                                </tr>` : '';
+                        }).join('')}
                     </tbody>
                 </table>
-            `;
-            exportContent.innerHTML += detailsTableHtml;
-
-            // Totals for export
-            const totalParts = parseFloat(document.getElementById('totalPartsAmount').textContent.replace('$', '')) || 0;
-            const laborCostValue = parseFloat(document.getElementById('laborCost').value) || 0;
-            const grandTotal = parseFloat(document.getElementById('grandTotalAmount').textContent.replace('$', '')) || 0;
-
-            exportContent.innerHTML += `
-                <div class="flex justify-end mb-8">
-                    <div class="w-full md:w-1/2">
-                        <div class="flex justify-between items-center mb-2">
-                            <span class="font-semibold">Repuestos:</span>
-                            <span>$ ${totalParts.toFixed(2)}</span>
-                        </div>
-                        <div class="flex justify-between items-center mb-2">
-                            <span class="font-semibold">Mano de obra:</span>
-                            <span>$ ${laborCostValue.toFixed(2)}</span>
-                        </div>
-                        <div class="flex justify-between items-center text-xl font-bold border-t-2 border-gray-300 pt-2 mt-2">
-                            <span>Total:</span>
-                            <span>$ ${grandTotal.toFixed(2)}</span>
+                ${(data.laborDetail || data.labor > 0) ? `
+                <div style="margin-bottom: 30px; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+                    <div style="background: #f1f5f9; padding: 10px 15px; font-size: 10px; font-weight: 800; color: #475569;">MANO DE OBRA</div>
+                    <div style="padding: 15px;">
+                        <p style="margin: 0 0 10px 0; font-size: 12px; line-height: 1.5; color: #334155;">${data.laborDetail || 'Servicios generales'}</p>
+                        <p style="margin: 0; text-align: right; font-weight: bold; color: #1e293b;">$ ${data.labor.toFixed(2)}</p>
+                    </div>
+                </div>` : ''}
+                ${data.notas ? `<div style="margin-bottom: 30px; background: #fffbeb; border: 1px solid #fef3c7; border-radius: 12px; padding: 15px;"><p style="margin: 0; font-size: 11px; color: #78350f;">${data.notas}</p></div>` : ''}
+                <div style="display: flex; justify-content: flex-end;">
+                    <div style="width: 250px; background: #1e293b; color: white; padding: 25px; border-radius: 15px;">
+                        <div style="display: flex; justify-content: space-between; border-top: 1px solid #334155; pt: 15px; font-weight: 800; font-size: 18px;">
+                            <span style="color: #60a5fa;">TOTAL</span>
+                            <span>${data.total}</span>
                         </div>
                     </div>
                 </div>
-            `;
-
-            // Footer for export
-            exportContent.innerHTML += `
-                <div class="text-center mt-12 text-gray-600">
-                    <p>Los Franceses 235 | 260 4109676</p>
+                <div style="margin-top: 50px; text-align: center; color: #94a3b8; font-size: 10px; border-top: 1px solid #e2e8f0; padding-top: 20px;">
+                    Los Franceses 235, San Rafael | Tel: 260 4109676
                 </div>
             `;
-
-            document.body.appendChild(exportContent);
-            return exportContent;
+            document.body.appendChild(exportDiv);
+            return exportDiv;
         }
 
-        /**
-         * Restores the UI elements hidden during export preparation and removes the temporary content div.
-         * @param {HTMLElement} exportContent - The temporary div that was created for export.
-         */
-        function cleanupAfterExport(exportContent) {
-            // Restore hidden elements
-            document.querySelector('button[onclick="addDetailItem()"]').classList.remove('hidden');
-            document.querySelectorAll('.detail-item button').forEach(btn => btn.classList.remove('hidden'));
-            document.getElementById('laborCost').classList.remove('hidden');
-            // Remove temporary PDF content div
-            document.body.removeChild(exportContent);
-        }
-
-        /**
-         * Generates the budget as a PDF and opens it in a new tab.
-         */
         async function generatePdfAndOpen() {
-            const clientName = document.getElementById('clientName').value.trim();
-            const vehicleInfo = document.getElementById('vehicleInfo').value.trim();
-            const budgetDate = document.getElementById('budgetDate').value;
-
-            if (!clientName || !vehicleInfo || !budgetDate) {
-                showMessageModal('Por favor, complete la información del cliente, vehículo y fecha antes de generar el PDF.');
-                return;
-            }
-
-            const exportContent = prepareContentForExport();
-            const { jsPDF } = window.jspdf;
-            const pdf = new jsPDF('p', 'pt', 'a4');
-
+            const client = document.getElementById('clientName').value.trim();
+            if(!client) { showMessageModal("Nombre de cliente requerido"); return; }
+            const content = prepareContentForExport();
             try {
-                const canvas = await html2canvas(exportContent, {
-                    scale: 2, // Increase scale for better resolution
-                    useCORS: true,
-                    logging: false
-                });
-
-                const imgData = canvas.toDataURL('image/png');
-                const imgWidth = 595.28; // A4 width in points
-                const imgHeight = (canvas.height * imgWidth) / canvas.width;
-
-                pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
-
-                // Get PDF as a Blob and open in a new tab
-                const pdfBlob = pdf.output('blob');
-                const pdfUrl = URL.createObjectURL(pdfBlob);
-                window.open(pdfUrl, '_blank'); // Open in a new tab
-            } catch (error) {
-                console.error("Error al generar el PDF:", error);
-                showMessageModal("Hubo un error al generar el PDF. Por favor, inténtelo de nuevo.");
-            } finally {
-                cleanupAfterExport(exportContent);
-            }
+                const canvas = await html2canvas(content, { scale: 2, useCORS: true });
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'pt', 'a4');
+                const w = pdf.internal.pageSize.getWidth();
+                pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, w, (canvas.height * w) / canvas.width);
+                window.open(URL.createObjectURL(pdf.output('blob')), '_blank');
+            } catch (e) { showMessageModal("Error al generar PDF"); }
+            finally { document.body.removeChild(content); }
         }
 
-        /**
-         * Generates the budget as a PNG image and triggers its download.
-         */
         async function generateImage() {
-            const clientName = document.getElementById('clientName').value.trim();
-            const vehicleInfo = document.getElementById('vehicleInfo').value.trim();
-            const budgetDate = document.getElementById('budgetDate').value;
-
-            if (!clientName || !vehicleInfo || !budgetDate) {
-                showMessageModal('Por favor, complete la información del cliente, vehículo y fecha antes de generar la imagen.');
-                return;
-            }
-
-            const exportContent = prepareContentForExport();
-
+            const client = document.getElementById('clientName').value.trim();
+            if(!client) { showMessageModal("Nombre de cliente requerido"); return; }
+            const content = prepareContentForExport();
             try {
-                const canvas = await html2canvas(exportContent, {
-                    scale: 2, // Increase scale for better resolution
-                    useCORS: true,
-                    logging: false
-                });
-
-                const imgData = canvas.toDataURL('image/png');
+                const canvas = await html2canvas(content, { scale: 2, useCORS: true });
                 const link = document.createElement('a');
-                link.href = imgData;
-                link.download = `Presupuesto_${clientName.replace(/\s/g, '_')}_${budgetDate}.png`;
-                document.body.appendChild(link);
+                link.href = canvas.toDataURL('image/png');
+                link.download = `Presupuesto_${client.replace(/\s/g, '_')}.png`;
                 link.click();
-                document.body.removeChild(link);
-            } catch (error) {
-                console.error("Error al generar la imagen:", error);
-                showMessageModal("Hubo un error al generar la imagen. Por favor, inténtelo de nuevo.");
-            } finally {
-                cleanupAfterExport(exportContent);
-            }
+            } catch (e) { showMessageModal("Error al generar imagen"); }
+            finally { document.body.removeChild(content); }
         }
     </script>
 </body>
