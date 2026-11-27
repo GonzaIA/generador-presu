@@ -4,26 +4,26 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Presupuesto Pro - Gestión de Taller</title>
-    
+
     <!-- Etiquetas para que en iPhone parezca una App real (PWA) -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Presupuestos">
-    <link rel="apple-touch-icon" href="https://i.imgur.com/yv6JUiZ.png">
+    <link rel="apple-touch-icon" href="logo.png">
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <style>
-        body { 
-            font-family: 'Inter', sans-serif; 
-            background-color: #f8fafc; 
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
             -webkit-tap-highlight-color: transparent;
         }
         .hidden-section { display: none; }
         .custom-shadow { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
-        
+
         /* Ajuste para notch de iPhone cuando se guarda como App */
         @supports (padding: max(0px)) {
             header {
@@ -35,7 +35,7 @@
 <body class="flex flex-col min-h-screen">
 
     <!-- Modal de Mensajes -->
-    <div id="messageModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 backdrop-blur-sm p-4">
+    <div id="messageModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-[60] backdrop-blur-sm p-4">
         <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-sm w-full text-center border border-slate-100">
             <div id="modalIcon" class="mb-4 text-4xl">⚠️</div>
             <p id="messageText" class="text-slate-700 font-medium mb-6"></p>
@@ -43,11 +43,27 @@
         </div>
     </div>
 
+    <!-- Modal "Listo" para celular (imagen o PDF) -->
+    <div id="readyModal" class="fixed inset-0 bg-slate-900/80 hidden flex-col items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <img id="previewImg" class="hidden max-h-[60vh] max-w-full w-auto rounded-xl bg-white shadow-2xl" alt="Presupuesto">
+        <div id="pdfReadyBox" class="hidden bg-white rounded-2xl p-8 text-center shadow-2xl max-w-sm w-full">
+            <div class="text-5xl mb-3">📄</div>
+            <p class="font-bold text-slate-800">PDF listo</p>
+            <p id="pdfFileName" class="text-xs text-slate-500 mt-1 break-all"></p>
+        </div>
+        <p id="readyHint" class="text-white/80 text-xs mt-3 text-center max-w-sm"></p>
+        <div class="flex flex-col gap-3 mt-4 w-full max-w-sm">
+            <button onclick="shareReadyFile()" class="w-full py-3 bg-blue-600 text-white rounded-xl font-bold active:scale-95 transition">📤 Compartir / Guardar</button>
+            <button id="openPdfBtn" onclick="openReadyFile()" class="hidden w-full py-3 bg-slate-100 text-slate-700 rounded-xl font-bold active:scale-95 transition">👁️ Ver PDF</button>
+            <button onclick="closeReadyModal()" class="w-full py-3 bg-white/10 text-white border border-white/30 rounded-xl font-bold active:scale-95 transition">Cerrar</button>
+        </div>
+    </div>
+
     <header class="bg-slate-900 text-white p-6 shadow-xl">
         <div class="container mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
             <div class="flex items-center gap-4">
                 <div class="bg-white p-2 rounded-lg">
-                    <img id="appLogo" src="https://i.imgur.com/yv6JUiZ.png" alt="Logo" class="h-10 w-auto object-contain">
+                    <img id="appLogo" src="logo.png" alt="Logo" class="h-10 w-auto object-contain">
                 </div>
                 <div>
                     <h1 class="text-lg font-bold tracking-tight">SISTEMA DE PRESUPUESTOS</h1>
@@ -105,13 +121,13 @@
                             <span class="w-6 h-6 bg-teal-100 text-teal-600 rounded-md flex items-center justify-center text-[10px]">02</span>
                             Mano de Obra y Notas
                         </h2>
-                        
+
                         <div class="bg-slate-50 p-5 rounded-2xl border border-slate-100">
                             <div class="flex justify-between items-center mb-3">
                                 <label class="text-[10px] font-bold text-slate-700 uppercase">Costo Mano de Obra</label>
                                 <div class="flex items-center bg-white border border-slate-200 rounded-lg px-3 py-1">
                                     <span class="text-slate-400 mr-2 text-sm">$</span>
-                                    <input type="number" id="laborCost" class="w-20 text-right outline-none font-bold text-sm" value="0" oninput="calculateTotals()">
+                                    <input type="number" inputmode="decimal" id="laborCost" class="w-24 text-right outline-none font-bold text-sm" value="0" oninput="calculateTotals()">
                                 </div>
                             </div>
                             <textarea id="laborDetailsText" rows="2" class="w-full p-3 text-sm bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500" placeholder="Detalla el trabajo realizado..."></textarea>
@@ -149,10 +165,10 @@
                 </div>
 
                 <div class="flex flex-col sm:flex-row gap-4">
-                    <button onclick="generatePdfAndOpen()" class="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-200 transition active:scale-[0.98] flex items-center justify-center gap-2">
+                    <button id="pdfBtn" onclick="generatePdf()" class="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-200 transition active:scale-[0.98] flex items-center justify-center gap-2">
                         📄 VER PDF
                     </button>
-                    <button onclick="generateImage()" class="flex-1 py-4 bg-slate-100 text-slate-700 rounded-2xl font-bold hover:bg-slate-200 transition active:scale-[0.98]">
+                    <button id="imgBtn" onclick="generateImage()" class="flex-1 py-4 bg-slate-100 text-slate-700 rounded-2xl font-bold hover:bg-slate-200 transition active:scale-[0.98]">
                         🖼️ DESCARGAR IMAGEN
                     </button>
                 </div>
@@ -162,21 +178,77 @@
 
     <script>
         const inputsToSave = ['clientName', 'vehicleInfo', 'budgetDate', 'laborCost', 'laborDetailsText', 'clarificationsText'];
-        
+
+        // Detecta celular / tablet (incluye iPad nuevos que se hacen pasar por Mac)
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+                         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+        // Archivo generado listo para compartir (imagen o PDF)
+        let readyFile = null;
+        let readyUrl = null;
+
+        // ---------- Utilidades ----------
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function store(key, value) {
+            try { localStorage.setItem(key, value); } catch (e) {}
+        }
+
+        function load(key) {
+            try { return localStorage.getItem(key); } catch (e) { return null; }
+        }
+
+        function todayISO() {
+            const d = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        }
+
+        // Evita que la fecha salga un día antes (por zona horaria)
+        function formatBudgetDate(isoValue) {
+            const value = isoValue || todayISO();
+            const d = new Date(value + 'T00:00:00');
+            return d.toLocaleDateString('es-AR', { year: 'numeric', month: 'long', day: 'numeric' });
+        }
+
+        function safeFileName(client, ext) {
+            const clean = client.normalize('NFD').replace(/[̀-ͯ]/g, '')
+                                .replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+            return `Presupuesto_${clean || 'cliente'}.${ext}`;
+        }
+
+        function setBusy(busy) {
+            ['pdfBtn', 'imgBtn'].forEach(id => {
+                const b = document.getElementById(id);
+                b.disabled = busy;
+                b.classList.toggle('opacity-60', busy);
+            });
+        }
+
+        // ---------- Inicio ----------
         window.onload = () => {
             const today = new Date();
-            document.getElementById('currentDateHeader').textContent = today.toLocaleDateString('es-ES', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
-            
+            document.getElementById('currentDateHeader').textContent =
+                today.toLocaleDateString('es-AR', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+
             inputsToSave.forEach(id => {
-                const val = localStorage.getItem(id);
+                const val = load(id);
                 if (val) document.getElementById(id).value = val;
             });
-            
+
             if (!document.getElementById('budgetDate').value) {
-                document.getElementById('budgetDate').valueAsDate = today;
+                document.getElementById('budgetDate').value = todayISO();
             }
 
-            const savedItems = JSON.parse(localStorage.getItem('partsItems') || '[]');
+            let savedItems = [];
+            try { savedItems = JSON.parse(load('partsItems') || '[]'); } catch (e) {}
             if (savedItems.length > 0) {
                 savedItems.forEach(item => addDetailItem(item.desc, item.amt));
             } else {
@@ -187,7 +259,7 @@
 
         document.addEventListener('input', (e) => {
             if (inputsToSave.includes(e.target.id)) {
-                localStorage.setItem(e.target.id, e.target.value);
+                store(e.target.id, e.target.value);
             }
             saveItems();
         });
@@ -200,16 +272,17 @@
                     amt: el.querySelector('.detail-amount').value
                 });
             });
-            localStorage.setItem('partsItems', JSON.stringify(items));
+            store('partsItems', JSON.stringify(items));
         }
 
         function clearForm() {
-            if(confirm("¿Borrar todos los datos?")) {
-                localStorage.clear();
+            if (confirm("¿Borrar todos los datos?")) {
+                try { localStorage.clear(); } catch (e) {}
                 window.location.reload();
             }
         }
 
+        // ---------- Modales ----------
         function showMessageModal(message) {
             document.getElementById('messageText').textContent = message;
             document.getElementById('messageModal').classList.replace('hidden', 'flex');
@@ -219,21 +292,80 @@
             document.getElementById('messageModal').classList.replace('flex', 'hidden');
         }
 
+        function showReadyModal(type) {
+            const img = document.getElementById('previewImg');
+            const pdfBox = document.getElementById('pdfReadyBox');
+            const openBtn = document.getElementById('openPdfBtn');
+            const hint = document.getElementById('readyHint');
+
+            if (type === 'image') {
+                img.src = readyUrl;
+                img.classList.remove('hidden');
+                pdfBox.classList.add('hidden');
+                openBtn.classList.add('hidden');
+                hint.textContent = 'Si no se abre el menú, mantené apretada la imagen y elegí "Guardar imagen".';
+            } else {
+                img.classList.add('hidden');
+                pdfBox.classList.remove('hidden');
+                openBtn.classList.remove('hidden');
+                document.getElementById('pdfFileName').textContent = readyFile.name;
+                hint.textContent = 'Desde "Compartir" podés guardarlo en Archivos o mandarlo por WhatsApp.';
+            }
+            document.getElementById('readyModal').classList.replace('hidden', 'flex');
+        }
+
+        function closeReadyModal() {
+            document.getElementById('readyModal').classList.replace('flex', 'hidden');
+        }
+
+        async function shareReadyFile() {
+            if (!readyFile) return;
+            if (navigator.canShare && navigator.canShare({ files: [readyFile] })) {
+                try {
+                    await navigator.share({ files: [readyFile], title: 'Presupuesto' });
+                } catch (e) { /* el usuario canceló */ }
+            } else if (readyFile.type === 'image/png') {
+                showMessageModal('Mantené apretada la imagen y elegí "Guardar imagen".');
+            } else {
+                openReadyFile();
+            }
+        }
+
+        function openReadyFile() {
+            if (readyUrl) window.open(readyUrl, '_blank');
+        }
+
+        function setReadyFile(blob, fileName, type) {
+            if (readyUrl) URL.revokeObjectURL(readyUrl);
+            readyFile = new File([blob], fileName, { type });
+            readyUrl = URL.createObjectURL(blob);
+        }
+
+        function downloadUrl(url, fileName) {
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        }
+
+        // ---------- Items ----------
         function addDetailItem(desc = '', amt = '') {
             const container = document.getElementById('detailItemsContainer');
             const div = document.createElement('div');
-            div.className = 'flex flex-col md:flex-row gap-3 detail-item animate-in fade-in duration-300';
+            div.className = 'flex flex-col md:flex-row gap-3 detail-item';
             div.innerHTML = `
                 <div class="flex-grow relative">
-                    <input type="text" class="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 detail-description text-sm" placeholder="Concepto" value="${desc}">
+                    <input type="text" class="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 detail-description text-sm" placeholder="Concepto" value="${escapeHtml(desc)}">
                     <span class="absolute left-4 top-3.5 text-slate-300 text-xs">📦</span>
                 </div>
                 <div class="flex items-center gap-2">
-                    <div class="relative">
-                        <input type="number" class="w-full md:w-32 pl-8 pr-4 py-3 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 detail-amount text-sm" placeholder="0.00" value="${amt}" oninput="calculateTotals(); saveItems();">
+                    <div class="relative flex-grow md:flex-grow-0">
+                        <input type="number" inputmode="decimal" class="w-full md:w-32 pl-8 pr-4 py-3 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 detail-amount text-sm" placeholder="0.00" value="${escapeHtml(amt)}" oninput="calculateTotals(); saveItems();">
                         <span class="absolute left-3 top-3.5 text-slate-400 font-bold text-xs">$</span>
                     </div>
-                    <button onclick="removeDetailItem(this)" class="p-3 text-slate-400 hover:text-red-500 transition">
+                    <button onclick="removeDetailItem(this)" class="p-3 text-slate-400 hover:text-red-500 transition" aria-label="Eliminar concepto">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" /></svg>
                     </button>
                 </div>
@@ -260,18 +392,28 @@
             document.getElementById('grandTotalAmount').textContent = `$ ${total.toFixed(2)}`;
         }
 
+        // ---------- Exportación ----------
         function prepareContentForExport() {
             const data = {
                 logo: document.getElementById('appLogo').src,
-                cliente: document.getElementById('clientName').value || 'CONSUMIDOR FINAL',
-                vehiculo: document.getElementById('vehicleInfo').value || '---',
-                fecha: new Date(document.getElementById('budgetDate').value).toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' }),
+                cliente: escapeHtml(document.getElementById('clientName').value || 'CONSUMIDOR FINAL'),
+                vehiculo: escapeHtml(document.getElementById('vehicleInfo').value || '---'),
+                fecha: formatBudgetDate(document.getElementById('budgetDate').value),
                 labor: parseFloat(document.getElementById('laborCost').value) || 0,
-                laborDetail: document.getElementById('laborDetailsText').value.trim(),
-                notas: document.getElementById('clarificationsText').value.trim(),
-                subtotalParts: parseFloat(document.getElementById('totalPartsAmount').textContent.replace('$ ', '')),
+                laborDetail: escapeHtml(document.getElementById('laborDetailsText').value.trim()).replace(/\n/g, '<br>'),
+                notas: escapeHtml(document.getElementById('clarificationsText').value.trim()).replace(/\n/g, '<br>'),
                 total: document.getElementById('grandTotalAmount').textContent
             };
+
+            const rows = Array.from(document.querySelectorAll('.detail-item')).map(item => {
+                const d = item.querySelector('.detail-description').value;
+                const a = parseFloat(item.querySelector('.detail-amount').value) || 0;
+                return (d || a > 0) ? `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 12px 0; font-size: 13px;">${escapeHtml(d) || 'Concepto'}</td>
+                        <td style="padding: 12px 0; text-align: right; font-weight: 600;">$ ${a.toFixed(2)}</td>
+                    </tr>` : '';
+            }).join('');
 
             const exportDiv = document.createElement('div');
             exportDiv.style.width = '800px';
@@ -282,7 +424,7 @@
             exportDiv.innerHTML = `
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; border-bottom: 4px solid #1e293b; padding-bottom: 20px;">
                     <div style="display: flex; align-items: center; gap: 15px;">
-                        <img src="${data.logo}" style="height: 50px;">
+                        <img src="${data.logo}" style="height: 60px;">
                         <div>
                             <h1 style="margin: 0; font-size: 20px; color: #1e293b; font-weight: 800;">PRESUPUESTO</h1>
                             <p style="margin: 0; color: #64748b; font-size: 10px; letter-spacing: 1px;">OLIVE MECÁNICA GENERAL</p>
@@ -302,6 +444,7 @@
                         <p style="margin: 0; font-size: 15px; font-weight: 600;">${data.vehiculo}</p>
                     </div>
                 </div>
+                ${rows ? `
                 <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
                     <thead>
                         <tr style="text-align: left; border-bottom: 2px solid #e2e8f0;">
@@ -309,18 +452,8 @@
                             <th style="padding: 12px 0; text-align: right; color: #64748b; font-size: 10px; text-transform: uppercase;">Importe</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        ${Array.from(document.querySelectorAll('.detail-item')).map(item => {
-                            const d = item.querySelector('.detail-description').value;
-                            const a = parseFloat(item.querySelector('.detail-amount').value) || 0;
-                            return (d || a > 0) ? `
-                                <tr style="border-bottom: 1px solid #f1f5f9;">
-                                    <td style="padding: 12px 0; font-size: 13px;">${d || 'Concepto'}</td>
-                                    <td style="padding: 12px 0; text-align: right; font-weight: 600;">$ ${a.toFixed(2)}</td>
-                                </tr>` : '';
-                        }).join('')}
-                    </tbody>
-                </table>
+                    <tbody>${rows}</tbody>
+                </table>` : ''}
                 ${(data.laborDetail || data.labor > 0) ? `
                 <div style="margin-bottom: 30px; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
                     <div style="background: #f1f5f9; padding: 10px 15px; font-size: 10px; font-weight: 800; color: #475569;">MANO DE OBRA</div>
@@ -329,10 +462,10 @@
                         <p style="margin: 0; text-align: right; font-weight: bold; color: #1e293b;">$ ${data.labor.toFixed(2)}</p>
                     </div>
                 </div>` : ''}
-                ${data.notas ? `<div style="margin-bottom: 30px; background: #fffbeb; border: 1px solid #fef3c7; border-radius: 12px; padding: 15px;"><p style="margin: 0; font-size: 11px; color: #78350f;">${data.notas}</p></div>` : ''}
+                ${data.notas ? `<div style="margin-bottom: 30px; background: #fffbeb; border: 1px solid #fef3c7; border-radius: 12px; padding: 15px;"><p style="margin: 0; font-size: 11px; line-height: 1.5; color: #78350f;">${data.notas}</p></div>` : ''}
                 <div style="display: flex; justify-content: flex-end;">
-                    <div style="width: 250px; background: #1e293b; color: white; padding: 25px; border-radius: 15px;">
-                        <div style="display: flex; justify-content: space-between; border-top: 1px solid #334155; pt: 15px; font-weight: 800; font-size: 18px;">
+                    <div style="width: 280px; background: #1e293b; color: white; padding: 25px; border-radius: 15px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 18px;">
                             <span style="color: #60a5fa;">TOTAL</span>
                             <span>${data.total}</span>
                         </div>
@@ -346,33 +479,81 @@
             return exportDiv;
         }
 
-        async function generatePdfAndOpen() {
-            const client = document.getElementById('clientName').value.trim();
-            if(!client) { showMessageModal("Nombre de cliente requerido"); return; }
+        async function renderCanvas() {
             const content = prepareContentForExport();
             try {
-                const canvas = await html2canvas(content, { scale: 2, useCORS: true });
+                // Espera a que cargue el logo antes de "sacar la foto"
+                await Promise.all(Array.from(content.querySelectorAll('img')).map(img =>
+                    img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; })
+                ));
+                return await html2canvas(content, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    windowWidth: 900
+                });
+            } finally {
+                content.remove();
+            }
+        }
+
+        function checkClient() {
+            const client = document.getElementById('clientName').value.trim();
+            if (!client) { showMessageModal("Nombre de cliente requerido"); return null; }
+            return client;
+        }
+
+        async function generatePdf() {
+            const client = checkClient();
+            if (!client) return;
+            setBusy(true);
+            try {
+                const canvas = await renderCanvas();
                 const { jsPDF } = window.jspdf;
                 const pdf = new jsPDF('p', 'pt', 'a4');
                 const w = pdf.internal.pageSize.getWidth();
                 pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, w, (canvas.height * w) / canvas.width);
-                window.open(URL.createObjectURL(pdf.output('blob')), '_blank');
-            } catch (e) { showMessageModal("Error al generar PDF"); }
-            finally { document.body.removeChild(content); }
+                const blob = pdf.output('blob');
+                const fileName = safeFileName(client, 'pdf');
+                setReadyFile(blob, fileName, 'application/pdf');
+
+                if (isMobile) {
+                    showReadyModal('pdf');
+                } else {
+                    const win = window.open(readyUrl, '_blank');
+                    if (!win) downloadUrl(readyUrl, fileName); // si el navegador bloquea la pestaña, lo descarga
+                }
+            } catch (e) {
+                console.error(e);
+                showMessageModal("Error al generar PDF");
+            } finally {
+                setBusy(false);
+            }
         }
 
         async function generateImage() {
-            const client = document.getElementById('clientName').value.trim();
-            if(!client) { showMessageModal("Nombre de cliente requerido"); return; }
-            const content = prepareContentForExport();
+            const client = checkClient();
+            if (!client) return;
+            setBusy(true);
             try {
-                const canvas = await html2canvas(content, { scale: 2, useCORS: true });
-                const link = document.createElement('a');
-                link.href = canvas.toDataURL('image/png');
-                link.download = `Presupuesto_${client.replace(/\s/g, '_')}.png`;
-                link.click();
-            } catch (e) { showMessageModal("Error al generar imagen"); }
-            finally { document.body.removeChild(content); }
+                const canvas = await renderCanvas();
+                const blob = await new Promise((resolve, reject) =>
+                    canvas.toBlob(b => b ? resolve(b) : reject(new Error('toBlob falló')), 'image/png')
+                );
+                const fileName = safeFileName(client, 'png');
+                setReadyFile(blob, fileName, 'image/png');
+
+                if (isMobile) {
+                    showReadyModal('image');
+                } else {
+                    downloadUrl(readyUrl, fileName);
+                }
+            } catch (e) {
+                console.error(e);
+                showMessageModal("Error al generar imagen");
+            } finally {
+                setBusy(false);
+            }
         }
     </script>
 </body>
